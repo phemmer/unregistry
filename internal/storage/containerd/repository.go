@@ -10,17 +10,28 @@ import (
 
 // repository implements distribution.Repository backed by the containerd content and image stores.
 type repository struct {
-	client    *client.Client
-	name      reference.Named
-	blobStore *blobStore
+	client        *client.Client
+	name          reference.Named
+	canonicalName reference.Named
+	blobStore     *blobStore
 }
 
 var _ distribution.Repository = &repository{}
 
-func newRepository(client *client.Client, name reference.Named) *repository {
+func newRepository(client *client.Client, name reference.Named, prefix string) *repository {
+	var canonicalRef string
+	if prefix != "" {
+		canonicalRef = prefix + "/" + name.String()
+	} else {
+		canonicalRef = name.String()
+	}
+	// Shouldn't return an error as the concatenated reference is valid.
+	canonicalName, _ := reference.ParseNormalizedNamed(canonicalRef)
+
 	return &repository{
-		client: client,
-		name:   name,
+		client:        client,
+		name:          name,
+		canonicalName: canonicalName,
 		blobStore: &blobStore{
 			client: client,
 			repo:   name,
@@ -50,10 +61,8 @@ func (r *repository) Blobs(_ context.Context) distribution.BlobStore {
 
 // Tags returns the tag service for the repository backed by the containerd image store.
 func (r *repository) Tags(_ context.Context) distribution.TagService {
-	// Shouldn't return an error as r.name is a valid reference.
-	canonicalRepo, _ := reference.ParseNormalizedNamed(r.name.String())
 	return &tagService{
 		client:        r.client,
-		canonicalRepo: canonicalRepo,
+		canonicalRepo: r.canonicalName,
 	}
 }

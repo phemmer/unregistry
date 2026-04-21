@@ -64,13 +64,30 @@ func NewRegistry(cfg Config) (*Registry, error) {
 	app := handlers.NewApp(context.Background(), distConfig)
 	server := &http.Server{
 		Addr:    cfg.Addr,
-		Handler: app,
+		Handler: withRegistryPrefix(cfg.RegistryPrefix, app),
 	}
 
 	return &Registry{
 		app:    app,
 		server: server,
 	}, nil
+}
+
+// withRegistryPrefix returns an HTTP handler that injects the effective registry prefix into each request's context.
+// When prefix is RegistryPrefixFromHost, the prefix is derived from the request's Host header.
+// When prefix is empty, no prefix is injected and image names are stored using the default normalization.
+func withRegistryPrefix(prefix string, next http.Handler) http.Handler {
+	if prefix == "" {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		effective := prefix
+		if effective == RegistryPrefixFromHost {
+			effective = r.Host
+		}
+		ctx := containerd.WithRegistryPrefix(r.Context(), effective)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
 }
 
 // ListenAndServe starts the HTTP server for the registry.

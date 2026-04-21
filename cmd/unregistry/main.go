@@ -36,6 +36,7 @@ Key use cases:
 			bindEnvToFlag(cmd, "log-format", "UNREGISTRY_LOG_FORMAT")
 			bindEnvToFlag(cmd, "log-level", "UNREGISTRY_LOG_LEVEL")
 			bindEnvToFlag(cmd, "namespace", "UNREGISTRY_CONTAINERD_NAMESPACE")
+			bindEnvToFlag(cmd, "registry-prefix", "UNREGISTRY_REGISTRY_PREFIX")
 			bindEnvToFlag(cmd, "sock", "UNREGISTRY_CONTAINERD_SOCK")
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -53,6 +54,10 @@ Key use cases:
 		"Containerd namespace to use for image storage")
 	cmd.Flags().StringVarP(&cfg.ContainerdSock, "sock", "s", "/run/containerd/containerd.sock",
 		"Path to containerd socket file")
+	cmd.Flags().StringVar(&cfg.RegistryPrefix, "registry-prefix", "",
+		"Prefix image names with the given value when storing in containerd (e.g. \"myregistry:5000\"). "+
+			"Omit the value to derive the prefix from the HTTP Host header of each request.")
+	cmd.Flags().Lookup("registry-prefix").NoOptDefVal = unregistry.RegistryPrefixFromHost
 
 	if err := cmd.Execute(); err != nil {
 		logrus.WithError(err).Fatal("Registry server failed.")
